@@ -1,6 +1,7 @@
 /**
- * x.com MAIN world — v0.5.35
+ * x.com MAIN world — v0.5.36
  * 同文档 SPA；等待 hydrate；路径按 status id 比较
+ * 0.5.36：旧版（登录态）优先用 X 自己的 React Router history.push，pushState+popstate 仅作回退
  * 0.5.34：热路径对齐 0.5.31（地址对上即可软跳）；URL 回退才判失败
  * 0.5.35：适配新版 x-web（TanStack Router + Tailwind，无 #react-root / data-testid）
  *   - 经 React fiber 找到 router 实例，优先 router.navigate（真 SPA，无需猜 DOM）
@@ -8,7 +9,7 @@
  */
 (() => {
   // 必须与 manifest.json version、x-shell-bridge.js 一致（tools_pack_check.py 会校验）
-  const XF_BUILD = "0.5.35";
+  const XF_BUILD = "0.5.36";
   // 按 build 去重：扩展更新后重注入可装上新版；旧版残留只响应旧 build 的消息
   const installed = (window.__xfasterMainBuilds ||= {});
   if (installed[XF_BUILD]) return;
@@ -105,6 +106,44 @@
         if (r) {
           window.__xfasterRouter = r;
           return r;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return null;
+  }
+
+  /**
+   * 旧版 responsive-web（登录态）的 React Router history（经 fiber 找组件 props.history）。
+   * 实测 main 向上约 9 层、a[href] 约 15 层即可找到。找不到返回 null。
+   */
+  const isReactHistory = (v) =>
+    Boolean(
+      v &&
+        typeof v.push === "function" &&
+        typeof v.replace === "function" &&
+        typeof v.listen === "function" &&
+        v.location &&
+        typeof v.location.pathname === "string",
+    );
+
+  function findReactHistory() {
+    const cached = window.__xfasterHistory;
+    if (isReactHistory(cached)) return cached;
+    try {
+      for (const el of [document.querySelector("main"), document.querySelector("a[href]")]) {
+        if (!el) continue;
+        const fk = Object.keys(el).find((k) => k.startsWith("__reactFiber$"));
+        if (!fk) continue;
+        let f = el[fk];
+        for (let d = 0; f && d < 200; d++) {
+          const h = f.memoizedProps?.history;
+          if (isReactHistory(h)) {
+            window.__xfasterHistory = h;
+            return h;
+          }
+          f = f.return;
         }
       }
     } catch {
@@ -250,6 +289,45 @@
     return null;
   }
 
+  /**
+   * 旧版：用 X 自己的 history.push 软跳（不伪造 popstate，路由状态与地址栏一致）。
+   * 等目标内容最多 1.2s；地址对上且 200ms 内没被改回即成功。
+   * @returns {Promise<object|null>} null = 本策略没生效，交给后续回退
+   */
+  async function reactHistoryPush(h, dest, wantKey, docIdBefore, log) {
+    log("try react_history_push", { dest });
+    try {
+      h.push(dest);
+    } catch (e) {
+      log("react_history_push throw", String(e));
+      return null;
+    }
+    const end = Date.now() + 1200;
+    while (Date.now() < end) {
+      await sleep(30);
+      if (window.__xfasterDocId !== docIdBefore) {
+        return { ok: false, reason: "full_document_navigation", hardNav: true };
+      }
+      if (pageMatchesTarget(wantKey)) break;
+    }
+    if (currentKey() !== wantKey) {
+      log("react_history_push key mismatch", { cur: currentKey(), want: wantKey });
+      return null;
+    }
+    await sleep(200);
+    if (currentKey() !== wantKey) {
+      log("url reverted after react_history_push");
+      return { ok: false, reason: "spa_url_reverted", path: currentKey(), want: wantKey };
+    }
+    log("success react_history_push");
+    return {
+      ok: true,
+      method: "react_history_push",
+      path: currentKey(),
+      sameDocument: true,
+    };
+  }
+
   async function softNavigate(targetHref) {
     const logs = [];
     const log = (m, extra) => {
@@ -297,6 +375,14 @@
           r &&
           pathKey(r.state.location?.href || "") === wantKey &&
           r.state.status !== "error";
+        // 0.5.36：悬停预跳后目标可能还在加载，先等它画出来再判僵壳
+        if (sid && !routerThere && !domHasStatus(sid)) {
+          const end = Date.now() + 2000;
+          while (Date.now() < end && !domHasStatus(sid)) {
+            await sleep(40);
+            if (currentKey() !== wantKey) break;
+          }
+        }
         if (sid && !routerThere && !domHasStatus(sid)) {
           log("same url but target tweet missing");
           return {
@@ -338,6 +424,20 @@
         );
         if (viaRouter) return { ...viaRouter, logs };
         log("router_navigate failed, fallback pushState");
+      }
+
+      // 0.5) 旧版 responsive-web：X 自己的 React Router history.push
+      const reactHistory = router ? null : findReactHistory();
+      if (reactHistory) {
+        const viaHistory = await reactHistoryPush(
+          reactHistory,
+          destForHistory || destPath,
+          wantKey,
+          docIdBefore,
+          log,
+        );
+        if (viaHistory) return { ...viaHistory, logs };
+        log("react_history_push failed, fallback");
       }
 
       // 1) 旧版：DOM 内已有链接（按 status id / pathKey 匹配）

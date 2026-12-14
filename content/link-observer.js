@@ -470,9 +470,11 @@
     if (!hit) return;
 
     injectPreconnect();
-    if (!settings.autoWarmOnHover) return;
+    // 0.5.36：L2 开启即上报悬停。后台有热壳时用来预跳目标；
+    // 没热壳时是否顺带建壳由 autoWarmOnHover 决定（在 SW 里判断）
 
-    const threshold = Number(settings.hoverThresholdMs) || 120;
+    // 悬停会触发后台预跳（请求 X 接口），至少停 200ms 才算意图，划过不算
+    const threshold = Math.max(Number(settings.hoverThresholdMs) || 120, 200);
     if (hoverTimers.has(hit.el)) return;
     const timer = window.setTimeout(() => {
       hoverTimers.delete(hit.el);

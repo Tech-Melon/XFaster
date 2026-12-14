@@ -17,9 +17,11 @@ import { debugLog } from "../shared/debug.js";
 /**
  * @param {number} tabId
  * @param {string} targetUrl
+ * @param {{ prenav?: boolean }} [opts] prenav=悬停预跳：后台进行，绝不置前标签
  */
-export async function softNavigateXTab(tabId, targetUrl) {
-  await debugLog("spa", "softNavigateXTab start", { tabId, targetUrl });
+export async function softNavigateXTab(tabId, targetUrl, opts = {}) {
+  const prenav = Boolean(opts.prenav);
+  await debugLog("spa", "softNavigateXTab start", { tabId, targetUrl, prenav });
 
   try {
     const tab = await chrome.tabs.get(tabId);
@@ -37,6 +39,9 @@ export async function softNavigateXTab(tabId, targetUrl) {
     if (tab.discarded) {
       await debugLog("spa", "fail discarded");
       return { ok: false, reason: "discarded" };
+    }
+    if (tab.frozen && prenav) {
+      return { ok: false, reason: "frozen" };
     }
     if (tab.frozen) {
       // 置前后 Chrome 会解冻（文档还在）；等它恢复后再软跳
@@ -63,6 +68,9 @@ export async function softNavigateXTab(tabId, targetUrl) {
       return { ok: false, reason: "bad_url" };
     }
 
+    if (tab.status !== "complete" && prenav) {
+      return { ok: false, reason: "shell_not_complete" };
+    }
     if (tab.status !== "complete") {
       // 0.5.35：暖壳还在加载时最多等 300ms。原来等 3 秒再整页，等于白等 3 秒；
       // 还在加载的壳没东西可软跳，直接同标签打开目标更快。

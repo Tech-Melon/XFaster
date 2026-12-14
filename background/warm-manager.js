@@ -33,6 +33,7 @@ import { hasReusableXShell, softNavigateXTab } from "./spa-nav.js";
  * @property {number|null} lastNavAt  上次经扩展打开的时间
  * @property {number|null} lastFullLoadAt  上次整页加载时间
  * @property {boolean} shellUntrusted  TTL 到期或健康检查失败，下次整页
+ * @property {string|null} extNavUrl  扩展最后一次让该壳去的 URL；用户自己逛走后不再相等，悬停预跳据此避让
  */
 
 /**
@@ -61,6 +62,7 @@ export async function getWarmState() {
     lastNavAt: typeof s.lastNavAt === "number" ? s.lastNavAt : null,
     lastFullLoadAt: typeof s.lastFullLoadAt === "number" ? s.lastFullLoadAt : null,
     shellUntrusted: Boolean(s.shellUntrusted),
+    extNavUrl: typeof s.extNavUrl === "string" ? s.extNavUrl : null,
   };
 }
 
@@ -73,8 +75,35 @@ export async function patchWarmState(patch) {
 }
 
 export async function setWarmState(state) {
-  warmTabIdMirror = typeof state?.warmTabId === "number" ? state.warmTabId : null;
+  let prevId = warmTabIdMirror;
+  if (prevId === undefined) {
+    const data = await chrome.storage.session.get(STORAGE_KEYS.WARM_STATE);
+    const id = data[STORAGE_KEYS.WARM_STATE]?.warmTabId;
+    prevId = typeof id === "number" ? id : null;
+  }
+  const nextId = typeof state?.warmTabId === "number" ? state.warmTabId : null;
+  warmTabIdMirror = nextId;
   await chrome.storage.session.set({ [STORAGE_KEYS.WARM_STATE]: state });
+  if (prevId !== nextId) {
+    await setTabDiscardable(prevId, true);
+    await setTabDiscardable(nextId, false);
+  }
+}
+
+/**
+ * 0.5.36：热壳在 TTL 内不让 Chrome「内存节省」丢弃。
+ * 丢弃后文档没了只能整页重载（登录态 X 要好几秒），热壳等于白暖。
+ * 换壳 / 释放（clearWarmState）时还原为可丢弃，内存仍由 TTL 兜底。
+ * @param {number|null} tabId
+ * @param {boolean} discardable
+ */
+async function setTabDiscardable(tabId, discardable) {
+  if (tabId == null) return;
+  try {
+    await chrome.tabs.update(tabId, { autoDiscardable: discardable });
+  } catch {
+    // 标签已关闭等
+  }
 }
 
 export async function clearWarmState() {
@@ -92,6 +121,7 @@ export async function clearWarmState() {
     lastNavAt: null,
     lastFullLoadAt: null,
     shellUntrusted: false,
+    extNavUrl: null,
   });
 }
 
@@ -300,6 +330,8 @@ export async function ensureWarmTab(settings, opts = {}) {
           loadedUrl: ready ? existing.url : null,
           loadStatus: ready ? "complete" : "loading",
           shellReady: ready,
+          // 用户自己的 X 标签：扩展还没让它去过任何地方，不允许悬停预跳
+          extNavUrl: existing.id === state.warmTabId ? state.extNavUrl : null,
         });
         await scheduleExpireAlarm(expireAt);
         return {
@@ -333,6 +365,7 @@ export async function ensureWarmTab(settings, opts = {}) {
       loadedUrl: null,
       loadStatus: "loading",
       shellReady: false,
+      extNavUrl: entryUrl,
     });
     await scheduleExpireAlarm(expireAt);
 
@@ -403,16 +436,17 @@ export async function navigateReusableTab(tab, target, settings) {
     };
   }
 
-  // 1) 已在目标：只激活（页内必须也对得上）
+  // 1) 已在目标（含悬停预跳过的）：先置前，再核对页内是否对得上
+  //    0.5.36：先置前——预跳画好的内容立刻可见；还在加载的由 MAIN 等它画完
   if (tab.url && urlsLooselyEqual(tab.url, target)) {
+    await chrome.tabs.update(tab.id, { active: true });
+    await focusWindow(tab.windowId);
     const softSame = await softNavigateXTab(tab.id, target);
     if (
       softSame?.ok ||
       softSame?.method === "already_there" ||
       softSame?.reason === "already_there"
     ) {
-      await chrome.tabs.update(tab.id, { active: true });
-      await focusWindow(tab.windowId);
       const lastOpen = {
         at: Date.now(),
         mode: "activate_same",
@@ -620,6 +654,89 @@ export async function navigateReusableTab(tab, target, settings) {
   });
 }
 
+/** 悬停预跳：同时只跑一个，期间新的悬停只记最后一个 */
+let prenavRunning = false;
+/** @type {{ target: string, settings: object }|null} */
+let prenavQueued = null;
+/** 最近一次预跳的 routeKey 与时间，防同一链接反复悬停 */
+let lastPrenav = { target: "", at: 0 };
+const PRENAV_REPEAT_MS = 5000;
+/** 每分钟最多预跳次数：每次预跳会请求一次 TweetDetail，防扫过链接密集页把 X 接口限流打满 */
+const PRENAV_BUDGET_PER_MIN = 6;
+/** @type {number[]} */
+let prenavTimes = [];
+
+/**
+ * 0.5.36 悬停预跳：鼠标停在 X 链接上时，让后台热壳先软跳到目标。
+ * 点击时目标已经画好，只需置前（openXUrl 走「已在目标」分支）。
+ * 只动「不在前台」的热壳，不新建标签、不打扰用户正在看的 X 标签。
+ * @param {string} target 已规范化的 x.com URL
+ * @param {object} settings
+ */
+export async function prenavWarmTab(target, settings) {
+  if (prenavRunning) {
+    prenavQueued = { target, settings };
+    return { ok: true, queued: true };
+  }
+  prenavRunning = true;
+  try {
+    return await prenavOnce(target, settings);
+  } finally {
+    prenavRunning = false;
+    const next = prenavQueued;
+    prenavQueued = null;
+    if (next && next.target !== target) {
+      prenavWarmTab(next.target, next.settings).catch(() => {});
+    }
+  }
+}
+
+async function prenavOnce(target, settings) {
+  const now = Date.now();
+  if (lastPrenav.target === target && now - lastPrenav.at < PRENAV_REPEAT_MS) {
+    return { ok: true, skipped: "recent" };
+  }
+  const state = await getWarmState();
+  const tab = await getTabSafe(state.warmTabId);
+  if (!tab || !hasReusableXShell(tab)) return { ok: false, reason: "no_warm_tab" };
+  // 用户正在看的标签绝不后台改动；冻结 / 丢弃 / 加载中交给点击路径
+  if (tab.active) return { ok: false, reason: "tab_active" };
+  if (tab.discarded || tab.frozen || tab.status !== "complete") {
+    return { ok: false, reason: "shell_not_ready" };
+  }
+  if (tab.url && urlsLooselyEqual(tab.url, target)) {
+    return { ok: true, skipped: "already_there" };
+  }
+  // 用户在这个标签里自己逛过（地址已不是扩展最后让它去的地方）→ 不动它
+  if (!state.extNavUrl || !tab.url || !urlsLooselyEqual(tab.url, state.extNavUrl)) {
+    return { ok: false, reason: "user_owned_page" };
+  }
+  prenavTimes = prenavTimes.filter((t) => now - t < 60_000);
+  if (prenavTimes.length >= PRENAV_BUDGET_PER_MIN) {
+    return { ok: false, reason: "budget" };
+  }
+  prenavTimes.push(now);
+  lastPrenav = { target, at: now };
+  const soft = await softNavigateXTab(tab.id, target, { prenav: true });
+  await debugLog("spa", "prenav", {
+    target,
+    ok: Boolean(soft?.ok),
+    method: soft?.method || null,
+    reason: soft?.reason || null,
+  });
+  if (soft?.ok) {
+    await touchWarmFromOpen(tab.id, settings, target, {
+      loadStatus: "complete",
+      pendingUrl: target,
+      loadedUrl: target,
+      shellReady: true,
+      lastNavAt: state.lastNavAt,
+      lastOpen: state.lastOpen,
+    });
+  }
+  return { ok: Boolean(soft?.ok), method: soft?.method, reason: soft?.reason };
+}
+
 /**
  * @param {string} target
  * @param {object} settings
@@ -632,6 +749,7 @@ export async function activateWarmOrNull(target, settings) {
     if (!any) return null;
     tab = any;
     await patchWarmState({
+      extNavUrl: null,
       warmTabId: any.id,
       shellReady: any.status === "complete",
       loadStatus: any.status === "complete" ? "complete" : "loading",
@@ -750,6 +868,7 @@ export async function touchWarmFromOpen(tabId, settings, targetUrl, extra = {}) 
     lastNavAt: extra.lastNavAt ?? Date.now(),
     lastFullLoadAt,
     shellUntrusted: extra.shellUntrusted ?? false,
+    extNavUrl: targetUrl ?? (state.warmTabId === tabId ? state.extNavUrl : null),
   });
   if (settings.allowBackgroundWarmTab || settings.warmupProfile === "turbo") {
     await scheduleExpireAlarm(expireAt);

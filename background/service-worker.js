@@ -22,8 +22,10 @@ import {
   getWarmStatus,
   onWarmExpireAlarm,
   onWarmTabUpdated,
+  prenavWarmTab,
   releaseWarmTab,
 } from "./warm-manager.js";
+import { isXTabUrl, normalizeXUrl } from "../shared/url-utils.js";
 import { installNavCapture, setOpenHandler } from "./nav-capture.js";
 import {
   hasOptionalAllHosts,
@@ -162,10 +164,22 @@ async function handleMessage(message, sender) {
     }
 
     case MSG.INTENT_HOVER: {
-      // 悬停只暖壳（home），不打开推文；与 OPEN_X 共用创建锁防双开
       if (!settings.enableL2Hover && !message.fromPointerDown) {
         return { ok: true, warmed: false, reason: "l2_off" };
       }
+      // 0.5.36：已有后台热壳 → 悬停即预跳到目标，点击时只需置前
+      if (settings.enableL2Hover && !message.fromPointerDown && message.url) {
+        const target = normalizeXUrl(message.url, {
+          normalizeToXCom: settings.normalizeToXCom,
+        });
+        if (target && isXTabUrl(target)) {
+          const pre = await prenavWarmTab(target, settings);
+          if (pre.ok || pre.reason !== "no_warm_tab") {
+            return { ok: true, level: "l2_prenav", ...pre };
+          }
+        }
+      }
+      // 没有热壳：悬停只暖壳（home），与 OPEN_X 共用创建锁防双开
       if (settings.allowBackgroundWarmTab && settings.autoWarmOnHover) {
         return ensureWarmTab(settings, {
           preferShellOnly: true,
