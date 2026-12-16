@@ -106,6 +106,33 @@
       </p>
     </section>
 
+    <!-- X 浏览量：主界面一键开关，精确数字在设置页 -->
+    <section class="feature-card" id="xViewsBlock">
+      <div class="feature-row">
+        <div class="feature-copy">
+          <div class="feature-title" data-i18n="views.title">X 浏览量</div>
+          <p class="feature-desc" id="xViewsDesc">
+            已开启 · 时间线每条帖子显示浏览量，保留 Grok 按钮
+          </p>
+        </div>
+        <button
+          type="button"
+          id="btnXViews"
+          class="toggle"
+          role="switch"
+          aria-checked="true"
+          data-i18n-aria="views.toggleAria"
+          data-i18n-title="views.toggleAria"
+          aria-label="开关 X 浏览量"
+          title="开关 X 浏览量"
+        >
+          <span class="toggle-knob"></span>
+        </button>
+      </div>
+      <p class="feature-hint" data-i18n="views.hint">
+        只读 X 页面已加载的数据，不额外发请求；精确数字在设置页
+      </p>
+    </section>
     <section class="card">
       <div class="row">
         <span class="label" data-i18n="status.profile">当前档位</span>
@@ -145,6 +172,9 @@
       </div>
       <button type="button" id="btnOptions" class="btn link" data-i18n="action.options">
         打开设置…
+      </button>
+      <button type="button" id="btnUpdates" class="btn link" data-i18n="action.updates">
+        查看更新说明
       </button>
     </section>
 

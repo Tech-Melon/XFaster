@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tech Melon XFaster · 更新说明</title>
+    <link rel="stylesheet" href="update.css" />
+  </head>
+  <body>
+    <main class="wrap">
+      <section class="card">
+        <div class="hero">
+          <div class="brand">
+            <span class="logo">X</span>
+            <h1 id="heroTitle">XFaster 已更新</h1>
+          </div>
+          <button
+            type="button"
+            id="btnLangToggle"
+            class="lang-toggle"
+            title="Switch to English / 切换到英文"
+            aria-label="Switch language"
+          >
+            EN
+          </button>
+        </div>
+        <p class="meta">
+          <span data-i18n="upd.version">当前版本</span>
+          <span class="badge" id="verBadge">—</span><span id="reasonText"></span>
+        </p>
+        <div id="mainNotes"></div>
+        <div class="notices" id="noticeList"></div>
+        <p class="tip" data-i18n="upd.tip">
+          提示：已经打开的网页和 X 标签需要刷新一次，新功能才会生效。
+        </p>
+      </section>
+
+      <section class="card perm-card" id="permCard">
+        <div class="perm-head">
+          <h2 data-i18n="perm.title">站点授权</h2>
+          <span class="perm-badge" id="permBadge">—</span>
+        </div>
+        <p class="desc" data-i18n="upd.perm.desc">
+          授权所有网站后，在外站点 X 链接会在页面内直接拦截，不会先闪一个冷标签。可随时在弹窗查看状态。
+        </p>
+        <div class="actions">
+          <button type="button" class="btn primary" id="btnGrant">一键授权所有网站</button>
+          <button type="button" class="btn" id="btnOpenX" data-i18n="action.openX">打开 X</button>
+          <button type="button" class="btn" id="btnClose" data-i18n="upd.btn.close">
+            知道了，关闭此页
+          </button>
+        </div>
+      </section>
+
+      <section class="card history">
+        <h2 data-i18n="upd.history">历史版本</h2>
+        <div id="historyList"></div>
+      </section>
+    </main>
+    <!-- MV3 扩展页 CSP 禁止 inline script，逻辑放外置模块 -->
+    <script type="module" src="update.js"></script>
+  </body>
+</html>

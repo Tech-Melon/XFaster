@@ -235,6 +235,20 @@
         </section>
 
         <section class="panel">
+          <h2 data-i18n="opt.sec.views">X 浏览量</h2>
+          <p class="hint" data-i18n="opt.views.intro">
+            在 X 时间线、个人主页、搜索、列表、回复里，给每条帖子的点赞后面补上浏览量，保留底部 Grok 按钮。数据来自 X 页面已加载的内容，不额外发请求；需登录 X。
+          </p>
+          <label class="check">
+            <input type="checkbox" name="enableXViews" id="enableXViews" />
+            <span data-i18n="opt.views.enable">启用 X 浏览量（总开关，与弹窗同步）</span>
+          </label>
+          <label class="check">
+            <input type="checkbox" name="xViewsExact" id="xViewsExact" />
+            <span data-i18n="opt.views.exact">显示精确数字（15,777,599，而不是 1,577万）</span>
+          </label>
+        </section>
+        <section class="panel">
           <h2 data-i18n="opt.sec.exclude">排除站点</h2>
           <label class="field">
             <span data-i18n="opt.exclude">

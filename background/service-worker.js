@@ -65,7 +65,27 @@ async function refreshImageSearchMenuFromSettings() {
   }
 }
 
+/**
+ * 首次安装 / 版本升级时打开更新说明页；开发态同版本「重新加载」不打开
+ * @param {chrome.runtime.InstalledDetails} details
+ */
+function openUpdatePageIfNeeded(details) {
+  const version = chrome.runtime.getManifest().version;
+  const isInstall = details.reason === "install";
+  const isUpgrade =
+    details.reason === "update" &&
+    Boolean(details.previousVersion) &&
+    details.previousVersion !== version;
+  if (!isInstall && !isUpgrade) return;
+  const qs = new URLSearchParams({ reason: details.reason });
+  if (isUpgrade) qs.set("from", String(details.previousVersion));
+  chrome.tabs
+    .create({ url: chrome.runtime.getURL(`ui/update.html?${qs}`) })
+    .catch(() => {});
+}
+
 chrome.runtime.onInstalled.addListener(async (details) => {
+  openUpdatePageIfNeeded(details);
   if (details.reason === "install") {
     await saveSettings({});
   } else {
@@ -224,6 +244,7 @@ async function handleMessage(message, sender) {
           imageSearchTrigger: settings.imageSearchTrigger,
           imageSearchOpenMode: settings.imageSearchOpenMode,
           imageSearchEngine: settings.imageSearchEngine,
+          enableXViews: settings.enableXViews,
           uiLang: settings.uiLang === "en" ? "en" : "zh",
         },
         warm,

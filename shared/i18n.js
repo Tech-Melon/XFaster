@@ -145,6 +145,44 @@ const DICT = {
     en: "Google reverse image (XFaster)",
   },
 
+  // —— X 浏览量卡片（0.5.37） ——
+  "views.title": { zh: "X 浏览量", en: "X view counts" },
+  "views.desc.on": {
+    zh: "已开启 · 时间线每条帖子显示浏览量，保留 Grok 按钮",
+    en: "On · Timeline posts show view counts; Grok button kept",
+  },
+  "views.desc.off": {
+    zh: "已关闭 · 开启后在 X 时间线恢复浏览量",
+    en: "Off · Enable to restore view counts on the X timeline",
+  },
+  "views.toggleAria": { zh: "开关 X 浏览量", en: "Toggle X view counts" },
+  "views.hint": {
+    zh: "只读 X 页面已加载的数据，不额外发请求；精确数字在设置页",
+    en: "Reads data X already loaded, no extra requests; exact numbers in Settings",
+  },
+  "toast.viewsOn": { zh: "X 浏览量已开启", en: "X view counts on" },
+  "toast.viewsOff": { zh: "X 浏览量已关闭", en: "X view counts off" },
+  "action.updates": { zh: "查看更新说明", en: "What's new" },
+  // —— 更新说明页（0.5.37） ——
+  "upd.pageTitle": { zh: "Tech Melon XFaster · 更新说明", en: "Tech Melon XFaster · What's new" },
+  "upd.title.update": { zh: "XFaster 已更新", en: "XFaster has been updated" },
+  "upd.title.install": { zh: "欢迎使用 Tech Melon XFaster", en: "Welcome to Tech Melon XFaster" },
+  "upd.title.manual": { zh: "更新说明", en: "What's new" },
+  "upd.version": { zh: "当前版本", en: "Version" },
+  "upd.reason.install": { zh: " · 首次安装", en: " · First install" },
+  "upd.reason.from": { zh: " · 从 v{v} 升级", en: " · Upgraded from v{v}" },
+  "upd.reason.multi": { zh: "，包含 {n} 个版本的更新", en: ", {n} versions included" },
+  "upd.tip": {
+    zh: "提示：已经打开的网页和 X 标签需要刷新一次，新功能才会生效。",
+    en: "Tip: refresh already-open pages and X tabs once for new features to take effect.",
+  },
+  "upd.perm.desc": {
+    zh: "授权所有网站后，在外站点 X 链接会在页面内直接拦截，不会先闪一个冷标签。可随时在弹窗查看状态。",
+    en: "With all-site access, clicks on X links are intercepted in-page, with no cold tab flash. Check status anytime in the popup.",
+  },
+  "upd.btn.close": { zh: "知道了，关闭此页", en: "Got it, close" },
+  "upd.history": { zh: "历史版本", en: "Earlier versions" },
+  "upd.history.none": { zh: "暂无更早记录", en: "No earlier records" },
   // —— 状态行 ——
   "status.profile": { zh: "当前档位", en: "Profile" },
   "status.openMode": { zh: "打开方式", en: "Open mode" },
@@ -424,6 +462,19 @@ const DICT = {
   "opt.img.engine.images": {
     zh: "Google 以图搜图（经典）",
     en: "Google reverse image (classic)",
+  },
+  "opt.sec.views": { zh: "X 浏览量", en: "X view counts" },
+  "opt.views.intro": {
+    zh: "在 X 时间线、个人主页、搜索、列表、回复里，给每条帖子的点赞后面补上浏览量，保留底部 Grok 按钮。数据来自 X 页面已加载的内容，不额外发请求；需登录 X。",
+    en: "Adds view counts after Like on timeline, profile, search, list and reply posts, keeping the Grok button. Uses data X already loaded, no extra requests; requires being logged in to X.",
+  },
+  "opt.views.enable": {
+    zh: "启用 X 浏览量（总开关，与弹窗同步）",
+    en: "Enable X view counts (master switch, synced with popup)",
+  },
+  "opt.views.exact": {
+    zh: "显示精确数字（15,777,599，而不是 1,577万）",
+    en: "Show exact numbers (15,777,599 instead of 15.7M)",
   },
   "opt.sec.exclude": { zh: "排除站点", en: "Excluded sites" },
   "opt.exclude": {

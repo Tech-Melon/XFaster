@@ -49,6 +49,9 @@ export function normalizeSettings(raw = {}) {
   merged.debugLogging = Boolean(merged.debugLogging);
   merged.uiLang = normalizeLang(merged.uiLang);
 
+  // —— X 浏览量 ——
+  merged.enableXViews = Boolean(merged.enableXViews);
+  merged.xViewsExact = Boolean(merged.xViewsExact);
   // —— 谷歌识图 ——
   merged.enableImageSearch = Boolean(merged.enableImageSearch);
   const dwell = Number(merged.imageSearchDwellMs);

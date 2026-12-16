@@ -28,6 +28,8 @@ let currentProfile = "balanced";
 let grantBusy = false;
 let imageSearchEnabled = false;
 let imageSearchBusy = false;
+let xViewsEnabled = true;
+let xViewsBusy = false;
 let langBusy = false;
 
 function tr(key, vars) {
@@ -261,6 +263,7 @@ async function paintStatus() {
     }
     setProfileButtons(settings.warmupProfile || "balanced");
     paintImageSearchToggle(settings);
+    paintXViewsToggle(settings.enableXViews !== false);
     if ($("openModeText")) {
       const mode = settings.openMode;
       $("openModeText").textContent =
@@ -507,6 +510,44 @@ $("btnImageSearch")?.addEventListener("click", async () => {
     imageSearchBusy = false;
     if (btn) btn.disabled = false;
   }
+});
+
+/**
+ * @param {boolean} enabled
+ */
+function paintXViewsToggle(enabled) {
+  xViewsEnabled = Boolean(enabled);
+  const btn = $("btnXViews");
+  if (btn) {
+    btn.setAttribute("aria-checked", xViewsEnabled ? "true" : "false");
+    btn.classList.toggle("on", xViewsEnabled);
+  }
+  const desc = $("xViewsDesc");
+  if (desc) {
+    desc.textContent = tr(xViewsEnabled ? "views.desc.on" : "views.desc.off");
+  }
+}
+
+// X 浏览量：直接写设置，x-shell-bridge 监听 storage 变化后下发给已打开的 X 标签（无需刷新）
+$("btnXViews")?.addEventListener("click", async () => {
+  if (xViewsBusy) return;
+  xViewsBusy = true;
+  const btn = $("btnXViews");
+  if (btn) btn.disabled = true;
+  try {
+    const next = await saveSettings({ enableXViews: !xViewsEnabled });
+    paintXViewsToggle(next.enableXViews);
+    showToast(next.enableXViews ? tr("toast.viewsOn") : tr("toast.viewsOff"));
+  } catch {
+    showToast(tr("toast.toggleFail"));
+  } finally {
+    xViewsBusy = false;
+    if (btn) btn.disabled = false;
+  }
+});
+
+$("btnUpdates")?.addEventListener("click", () => {
+  chrome.tabs.create({ url: chrome.runtime.getURL("ui/update.html?reason=manual") });
 });
 
 $("btnClearDebug")?.addEventListener("click", async () => {

@@ -98,6 +98,8 @@ function fillForm(settings) {
   $("imageSearchTrigger").value = settings.imageSearchTrigger;
   $("imageSearchOpenMode").value = settings.imageSearchOpenMode;
   $("imageSearchEngine").value = settings.imageSearchEngine;
+  $("enableXViews").checked = settings.enableXViews;
+  $("xViewsExact").checked = settings.xViewsExact;
 
   $("excludedHostSuffixes").value = (settings.excludedHostSuffixes || []).join(
     ", ",
@@ -136,6 +138,8 @@ function readForm() {
     imageSearchTrigger: $("imageSearchTrigger").value,
     imageSearchOpenMode: $("imageSearchOpenMode").value,
     imageSearchEngine: $("imageSearchEngine").value,
+    enableXViews: $("enableXViews").checked,
+    xViewsExact: $("xViewsExact").checked,
     excludedHostSuffixes: excluded,
     uiLang,
   };

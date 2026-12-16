@@ -6,7 +6,7 @@
 
 - **名称**：Tech Melon XFaster  
 - **类型**：Chrome Manifest V3 浏览器扩展  
-- **当前版本**：以 `manifest.json` 的 `version` 为准（文档同步至 **0.5.36**）  
+- **当前版本**：以 `manifest.json` 的 `version` 为准（文档同步至 **0.5.37**）  
 - **目标**：外站更快打开 X（Twitter）；热壳复用 + 智能打开；可控内存  
 - **非目标**：X 客户端替代、24h 挂死 X、iframe 嵌 X、上传浏览数据  
 
@@ -28,9 +28,9 @@
 ```text
 manifest.json
 background/   service-worker, open-router, warm-manager, nav-capture, spa-nav, owned-tabs
-content/      window-open-hook-main, link-observer, x-shell-*
-shared/       constants, settings, url-utils, permissions, debug
-ui/           popup, options
+content/      window-open-hook-main, link-observer, x-shell-*, x-views-main
+shared/       constants, settings, url-utils, permissions, debug, i18n, update-notes
+ui/           popup, options, update
 docs/         使用说明、设计说明、变更记录、文档规范
 ```
 
@@ -50,6 +50,8 @@ docs/         使用说明、设计说明、变更记录、文档规范
 9. 升版本时同步 `content/x-shell-main.js` 与 `content/x-shell-bridge.js` 里的 `XF_BUILD`（`tools_pack_check.py` 会校验）  
 10. 临时 `_run_*.py` 一律放 `$env:TEMP\xfaster-run\`，**禁止放进扩展根目录**（Chrome 拒绝加载 `_` 开头文件）  
 11. X 新版（x-web）用 TanStack Router：软跳优先 `router.navigate`，不要依赖 `data-testid` / `#react-root`  
+12. 发版时在 `shared/update-notes.js` 追加当前版本的中英说明（`tools_pack_check.py` 会校验）；新增大功能同步改 `INSTALL_INTRO`；跳级聚合时与旧条目冲突的句子要改写  
+13. `x-views-main.js` 只读页面已有数据：**禁止**在其中发请求或读 cookie / token  
 
 ## 5. 文档
 
@@ -60,7 +62,7 @@ docs/         使用说明、设计说明、变更记录、文档规范
 - `docs/文档规范.md`：写法  
 - 商店材料可在外部 `DOC\`（上架文案、隐私、审核指引）  
 
-更新功能后至少改：README 版本摘要 + 变更记录；权限变更必改使用说明与商店权限话术。  
+更新功能后至少改：README 版本摘要 + 变更记录 + `shared/update-notes.js`；权限变更必改使用说明与商店权限话术。  
 
 ## 6. 自检清单
 

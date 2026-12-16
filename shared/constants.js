@@ -139,6 +139,13 @@ export const DEFAULT_SETTINGS = {
   imageSearchTrigger: "badge",
   imageSearchOpenMode: "popup",
   imageSearchEngine: "lens",
+  /**
+   * X 时间线浏览量（0.5.37，仅 x.com 内生效，不发请求）
+   * - enableXViews：总开关（弹窗一键，默认开）
+   * - xViewsExact：精确数字（15,777,599）而非简写（1,577万）
+   */
+  enableXViews: true,
+  xViewsExact: false,
 };
 
 export const TTL_OPTIONS = [1, 3, 5, 10, 20, 30, 45, 60];
