@@ -84,8 +84,50 @@ function openUpdatePageIfNeeded(details) {
     .catch(() => {});
 }
 
+/**
+ * 安装 / 升级时给已打开的 X 标签补注入 X 页内脚本（0.5.38）。
+ * manifest 的 content_scripts 只对之后加载的页面生效，不补注入的话
+ * 升级前就开着的 X 标签（含热壳）要刷新才有浏览量。各脚本按 build 去重，重复注入无副作用。
+ */
+async function injectXScriptsIntoOpenTabs() {
+  let tabs = [];
+  try {
+    tabs = await chrome.tabs.query({
+      url: ["*://x.com/*", "*://*.x.com/*", "*://twitter.com/*", "*://*.twitter.com/*"],
+    });
+  } catch {
+    return { ok: 0, fail: 0 };
+  }
+  let ok = 0;
+  let fail = 0;
+  await Promise.all(
+    tabs.map(async (tab) => {
+      if (tab.id == null || tab.discarded) return;
+      try {
+        await chrome.scripting.executeScript({
+          target: { tabId: tab.id },
+          world: "MAIN",
+          files: ["content/x-shell-main.js", "content/x-views-main.js"],
+        });
+        await chrome.scripting.executeScript({
+          target: { tabId: tab.id },
+          world: "ISOLATED",
+          files: ["content/x-shell-bridge.js"],
+        });
+        ok++;
+      } catch {
+        fail++;
+      }
+    }),
+  );
+  return { ok, fail };
+}
+
 chrome.runtime.onInstalled.addListener(async (details) => {
   openUpdatePageIfNeeded(details);
+  injectXScriptsIntoOpenTabs()
+    .then((r) => debugLog("sys", "inject X tabs on install", r))
+    .catch(() => {});
   if (details.reason === "install") {
     await saveSettings({});
   } else {

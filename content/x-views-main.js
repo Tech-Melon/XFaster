@@ -1,5 +1,5 @@
 /**
- * x.com MAIN world — X 时间线浏览量（v0.5.37）
+ * x.com MAIN world — X 时间线浏览量（v0.5.38）
  *
  * 来源：yupi-x-helper src/content-main.js 的「保留 Grok」模式（MIT License, Copyright (c) liyupi）
  *   https://github.com/liyupi/yupi-x-helper
@@ -14,14 +14,34 @@
  * - 实时浏览量刷新（3 秒）只处理可见帖子（IntersectionObserver）
  * - 标签页隐藏（含后台热壳）时不收集、不处理；回到前台全量扫一次
  *
+ * 0.5.38：适配新版 x-web（TanStack + Tailwind，无 data-testid，X 正在对登录用户灰度）。
+ *   旧选择器 article[data-testid="tweet"] 在 x-web 上匹配 0 条，浏览量完全不显示；
+ *   现在按 div[data-engagement-action="like"] 识别 x-web 操作栏，克隆点赞按钮插入浏览量。
+ *
  * 配置由 x-shell-bridge.js 读 chrome.storage.sync 后 postMessage(XF_VIEWS_CFG) 下发；
  * 收到前按默认（开启、简写数字）运行。
  */
 (() => {
-  if (window.__xfasterViewsLoaded) return;
+  // 必须与 manifest.json version 一致（tools_pack_check.py 会校验）
+  const XF_BUILD = "0.5.38";
+  // 按 build 去重：扩展升级后补注入能装上新版（0.5.37 用 __xfasterViewsLoaded 会挡住新版）
+  const builds = (window.__xfasterViewsBuilds ||= {});
+  if (builds[XF_BUILD]) return;
+  builds[XF_BUILD] = true;
   window.__xfasterViewsLoaded = true;
+  // 0.5.38+ 的旧实例：停掉并永久退役，避免两份同时处理
+  if (typeof window.__xfasterViewsStop === "function") {
+    try {
+      window.__xfasterViewsStop();
+    } catch {
+      // ignore
+    }
+  }
+  let retired = false;
 
-  const ARTICLE_SEL = 'article[data-testid="tweet"]';
+  // 旧版 responsive-web 有 data-testid；新版 x-web（0.5.38）没有，帖子是普通 article
+  const ARTICLE_SEL = "article";
+  const XWEB_LIKE_SEL = '[data-engagement-action="like"]';
   const WRAPPER_ATTR = "data-xf-views";
   const LINK_ATTR = "data-xf-views-link";
   const STYLE_ID = "xf-views-style";
@@ -359,15 +379,228 @@
     }
   }
 
+  // ===================== 新版 x-web（0.5.38） =====================
+  // 结构（2026-12 实测）：帖子是无 testid 的 article；操作栏 div[role=group] 下每个按钮外层
+  // 是 div[data-engagement-action=reply|retweet|like|generic(浏览量)]；登录态 Grok 替换浏览量。
+  // 浏览量来自帖子 fiber 上的 fields.engagement_metrics.view_count（不发请求），
+  // 取不到时解析操作栏 aria-label（「… 9505989 次观看」）。
+
+  /** 帖子自己的操作栏（排除引用帖内的） */
+  function ownGroup(article) {
+    const list = article.querySelectorAll('[role="group"]');
+    for (let i = 0; i < list.length; i++) {
+      if (list[i].closest(ARTICLE_SEL) === article) return list[i];
+    }
+    return null;
+  }
+
+  const VIEW_ARIA_RE = /(\d[\d,.]*)\s*(?:次观看|次觀看|次查看|views?\b|件の表示|회 조회)/i;
+
+  function extractXwebInfo(article, group) {
+    let count = null;
+    let id = "";
+    let f = getReactFiber(article);
+    for (let i = 0; i < 60 && f; i++, f = f.return) {
+      const p = f.memoizedProps;
+      const em = p && p.fields && p.fields.engagement_metrics;
+      if (em && typeof em === "object") {
+        if (typeof em.view_count === "number") count = em.view_count;
+        id = String(p.fields.id || "");
+        break;
+      }
+    }
+    if (count === null) {
+      const m = VIEW_ARIA_RE.exec(group.getAttribute("aria-label") || "");
+      if (m) {
+        const n = Number(m[1].replace(/[,.]/g, ""));
+        if (Number.isFinite(n)) count = n;
+      }
+    }
+    // 详情页主帖：操作栏组件 props.isFocal
+    let isFocal = false;
+    let g = getReactFiber(group);
+    for (let i = 0; i < 4 && g; i++, g = g.return) {
+      if (g.memoizedProps && g.memoizedProps.isFocal === true) {
+        isFocal = true;
+        break;
+      }
+    }
+    let permalink = "";
+    const links = article.querySelectorAll('a[href*="/status/"]');
+    for (let i = 0; i < links.length; i++) {
+      const a = links[i];
+      if (a.closest(ARTICLE_SEL) !== article) continue;
+      const path = (a.getAttribute("href") || "").split(/[?#]/)[0];
+      const m = /^\/[^/]+\/status\/(\d+)$/.exec(path);
+      if (m && (!id || m[1] === id)) {
+        permalink = path;
+        id ||= m[1];
+        break;
+      }
+    }
+    return { id, permalink, count, isFocal };
+  }
+
+  /** X 自己渲染了浏览量按钮（未登录 / 未灰度到 Grok 替换） */
+  function findXwebNative(group) {
+    const list = group.querySelectorAll('[data-engagement-action="generic"] button');
+    for (let i = 0; i < list.length; i++) {
+      if (/#icon-bar-chart/.test(list[i].innerHTML)) return list[i];
+    }
+    return null;
+  }
+
+  function findXwebRouter() {
+    const cached = window.__xfasterRouter;
+    if (cached && typeof cached.navigate === "function") return cached;
+    let f = getReactFiber(document.body?.firstElementChild || document.body);
+    for (let d = 0; f && d < 600; d++, f = f.return) {
+      const v = f.memoizedProps && (f.memoizedProps.router || f.memoizedProps.value);
+      if (v && typeof v.navigate === "function" && v.history && v.state && v.state.location) {
+        window.__xfasterRouter = v;
+        return v;
+      }
+    }
+    return null;
+  }
+
+  /** 复制点赞按钮的 DOM（样式与 X 完全一致），换图标和数字；克隆节点没有 fiber，React 不会处理它 */
+  function createXwebWrapper(likeBox) {
+    const wrapper = /** @type {HTMLElement} */ (likeBox.cloneNode(true));
+    wrapper.removeAttribute("data-engagement-action");
+    wrapper.setAttribute(WRAPPER_ATTR, "1");
+    wrapper.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
+    const btn = wrapper.querySelector("button");
+    if (!btn) return null;
+    btn.setAttribute(LINK_ATTR, "1");
+    btn.removeAttribute("aria-pressed");
+    btn.removeAttribute("data-base-ui-tooltip-trigger");
+    // 点赞的配色换成 X 浏览量按钮的配色（hover 蓝色、未激活灰色）
+    const swap = (cls) =>
+      cls
+        .split(/\s+/)
+        .map((c) => c.replace(/(text|bg|fill)-like\b/g, "$1-brand"))
+        .filter((c) => c !== "text-brand")
+        .join(" ");
+    btn.className = swap(btn.className);
+    if (!/\btext-secondary\b/.test(btn.className)) btn.className += " text-secondary";
+    btn.querySelectorAll("[class]").forEach((n) => {
+      if (n instanceof SVGElement) return;
+      n.className = swap(n.className);
+    });
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "currentColor");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("width", "1em");
+    svg.setAttribute("height", "1em");
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("d", ANALYTICS_SVG_PATH);
+    svg.appendChild(path);
+    const oldSvg = btn.querySelector("svg");
+    if (oldSvg) oldSvg.replaceWith(svg);
+    else btn.prepend(svg);
+    // 点赞数为 0 时 X 不渲染数字节点，补一个与 X 相同结构的
+    if (!btn.querySelector(".x-animated-count-visual")) {
+      const outer = document.createElement("span");
+      outer.className = "inline-flex tabular-nums text-subtext2 ps-1";
+      const inner = document.createElement("span");
+      inner.className = "x-animated-count-visual";
+      inner.setAttribute("dir", "ltr");
+      outer.appendChild(inner);
+      svg.after(outer);
+    }
+    btn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const target = btn.dataset.analyticsPath;
+      if (!target) return;
+      const router = findXwebRouter();
+      if (router) router.navigate({ href: target });
+      else location.assign(target);
+    });
+    return wrapper;
+  }
+
+  function updateXwebWrapper(wrapper, info, lang) {
+    const btn = wrapper.querySelector(`[${LINK_ATTR}]`);
+    const countEl = wrapper.querySelector(".x-animated-count-visual");
+    if (!btn || !countEl) return;
+    const show = info.count !== null;
+    btn.dataset.analyticsPath = info.permalink ? `${info.permalink}/analytics` : "";
+    btn.setAttribute("aria-label", ariaLabel(show ? info.count : null, lang));
+    countEl.textContent = show
+      ? cfg.exact
+        ? formatExact(info.count)
+        : formatCompact(info.count, lang)
+      : "";
+    if (show) {
+      btn.setAttribute(
+        "title",
+        `${formatExact(info.count)} ${lang.startsWith("zh") ? "次查看" : "views"}`,
+      );
+    } else {
+      btn.removeAttribute("title");
+    }
+  }
+
+  function syncXwebNativeExact(button, info) {
+    const leaf = button.querySelector(".x-animated-count-visual");
+    if (!leaf || info.count === null) return;
+    if (cfg.exact) {
+      if (!originalNativeText.has(leaf)) originalNativeText.set(leaf, leaf.textContent);
+      const s = formatExact(info.count);
+      if (leaf.textContent !== s) leaf.textContent = s;
+    } else if (originalNativeText.has(leaf)) {
+      const s = originalNativeText.get(leaf);
+      if (leaf.textContent !== s) leaf.textContent = s;
+      originalNativeText.delete(leaf);
+    }
+  }
+
+  function processXweb(article, group, likeBox, lang) {
+    const own = findOwnWrapper(group);
+    const info = extractXwebInfo(article, group);
+    if (info.isFocal) {
+      if (own) own.remove();
+      rendered.delete(article);
+      return;
+    }
+    const native = findXwebNative(group);
+    if (native) {
+      if (own) own.remove();
+      rendered.delete(article);
+      syncXwebNativeExact(native, info);
+      return;
+    }
+    if (info.count === null) return;
+    const key = `xweb|${info.id}|${info.count}|${cfg.exact}|${lang}`;
+    if (own && rendered.get(article) === key) return;
+    let wrapper = own;
+    if (!wrapper) {
+      wrapper = createXwebWrapper(likeBox);
+      if (!wrapper) return;
+      likeBox.after(wrapper);
+    }
+    updateXwebWrapper(wrapper, info, lang);
+    rendered.set(article, key);
+  }
+
   // ===================== 处理 =====================
   function processArticle(article, lang) {
     if (!article.isConnected) return;
+    const group = ownGroup(article);
+    if (!group) return;
     if (io && !observed.has(article)) {
       observed.add(article);
       io.observe(article);
     }
-    const group = article.querySelector('[role="group"]');
-    if (!group) return;
+    const likeBox = group.querySelector(XWEB_LIKE_SEL);
+    if (likeBox) {
+      processXweb(article, group, likeBox, lang);
+      return;
+    }
     const info = extractTweetInfo(article, group);
     if (!info) return;
 
@@ -505,15 +738,20 @@
   }
 
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && cfg.enabled) {
+    if (!retired && !document.hidden && cfg.enabled) {
       needFullScan = true;
       schedule();
     }
   });
 
   // 配置：bridge（ISOLATED）读 chrome.storage.sync 后下发；页面脚本伪造也只能改显示
+  window.__xfasterViewsStop = () => {
+    retired = true;
+    stop();
+  };
+
   window.addEventListener("message", (event) => {
-    if (event.source !== window) return;
+    if (retired || event.source !== window) return;
     const d = event.data;
     if (!d || d.source !== "xfaster" || d.type !== "XF_VIEWS_CFG" || !d.cfg) return;
     const next = { enabled: d.cfg.enabled !== false, exact: d.cfg.exact === true };

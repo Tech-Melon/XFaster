@@ -15,6 +15,16 @@
 
 /** @type {Record<string, BilingualList>} */
 export const UPDATE_NOTES = {
+  "0.5.38": {
+    zh: [
+      "修复部分账号的 X 浏览量完全不显示：X 正在给登录用户换新版网页，0.5.37 没适配，现在新旧两版都能显示",
+      "升级插件后，已打开的 X 标签不用刷新也能显示浏览量",
+    ],
+    en: [
+      "Fixed X view counts not showing at all for some accounts: X is moving logged-in users to a new web app that 0.5.37 did not support. Both versions work now",
+      "After upgrading, already-open X tabs show view counts without a refresh",
+    ],
+  },
   "0.5.37": {
     zh: [
       "📊 X 时间线重新显示每条帖子的浏览量，底部 Grok 按钮照常保留（默认开启，可在弹窗关闭）",

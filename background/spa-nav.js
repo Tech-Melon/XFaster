@@ -225,7 +225,7 @@ async function reinjectBridges(tabId) {
     await chrome.scripting.executeScript({
       target: { tabId },
       world: "MAIN",
-      files: ["content/x-shell-main.js"],
+      files: ["content/x-shell-main.js", "content/x-views-main.js"],
     });
     await chrome.scripting.executeScript({
       target: { tabId },
