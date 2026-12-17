@@ -1,5 +1,5 @@
 /**
- * x.com ISOLATED bridge — v0.5.38
+ * x.com ISOLATED bridge — v0.5.39
  *
  * 0.5.35：按构建版本隔离，扩展更新后不必刷新 X 标签
  * - 旧 bridge 的扩展上下文失效（chrome.runtime.id 为空）时允许重新安装
@@ -7,7 +7,7 @@
  * - XF_BUILD 必须与 manifest.json version、x-shell-main.js 一致（tools_pack_check.py 会校验）
  */
 (() => {
-  const XF_BUILD = "0.5.38";
+  const XF_BUILD = "0.5.39";
 
   const contextAlive = () => {
     try {

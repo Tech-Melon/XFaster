@@ -15,6 +15,16 @@
 
 /** @type {Record<string, BilingualList>} */
 export const UPDATE_NOTES = {
+  "0.5.39": {
+    zh: [
+      "修复新版 X 网页里带视频的帖子、零互动的帖子不显示浏览量（用户主页最明显）",
+      "浏览量不会再跑到点赞前面，转帖的浏览量与跳转也更准确",
+    ],
+    en: [
+      "Fixed view counts missing on posts with videos and posts with no engagement in the new X web app (most visible on profiles)",
+      "View counts no longer jump in front of Like, and reposts show the right count and link",
+    ],
+  },
   "0.5.38": {
     zh: [
       "修复部分账号的 X 浏览量完全不显示：X 正在给登录用户换新版网页，0.5.37 没适配，现在新旧两版都能显示",

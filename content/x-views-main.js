@@ -1,5 +1,5 @@
 /**
- * x.com MAIN world — X 时间线浏览量（v0.5.38）
+ * x.com MAIN world — X 时间线浏览量（v0.5.39）
  *
  * 来源：yupi-x-helper src/content-main.js 的「保留 Grok」模式（MIT License, Copyright (c) liyupi）
  *   https://github.com/liyupi/yupi-x-helper
@@ -23,7 +23,7 @@
  */
 (() => {
   // 必须与 manifest.json version 一致（tools_pack_check.py 会校验）
-  const XF_BUILD = "0.5.38";
+  const XF_BUILD = "0.5.39";
   // 按 build 去重：扩展升级后补注入能装上新版（0.5.37 用 __xfasterViewsLoaded 会挡住新版）
   const builds = (window.__xfasterViewsBuilds ||= {});
   if (builds[XF_BUILD]) return;
@@ -325,17 +325,42 @@
     group.insertBefore(wrapper, before);
   }
 
+  /** 找自己插入的节点；多出来的（异常重复）顺手删掉 */
   function findOwnWrapper(group) {
     const children = group.children;
+    let found = null;
+    for (let i = children.length - 1; i >= 0; i--) {
+      if (!children[i].hasAttribute(WRAPPER_ATTR)) continue;
+      if (found) found.remove();
+      found = children[i];
+    }
+    return found;
+  }
+
+  /**
+   * 保证浏览量紧跟在点赞后面。X 重渲染点赞按钮（点赞 / 取消、计数变化、切换账号）时，
+   * React 会把新节点插到「下一个由 React 管理的兄弟」前面，即插到我们节点之后，
+   * 顺序就变成 点赞前是浏览量。每次处理都核对一次，代价是一次 DOM 比较。
+   */
+  function keepAfter(anchor, wrapper) {
+    if (anchor && wrapper.previousElementSibling !== anchor) anchor.after(wrapper);
+  }
+
+  /** 旧版操作栏里点赞所在的那一格 */
+  function likeSlot(group) {
+    const children = group.children;
     for (let i = 0; i < children.length; i++) {
-      if (children[i].hasAttribute(WRAPPER_ATTR)) return children[i];
+      if (children[i].querySelector('[data-testid="like"], [data-testid="unlike"]')) {
+        return children[i];
+      }
     }
     return null;
   }
 
   /** 详情页主帖：X 在 group 外的时间行旁已有分析链接 */
-  function isFocalByDom(article, group) {
-    const list = article.querySelectorAll('a[href$="/analytics"]');
+  function isFocalByDom(article, group, id) {
+    const sel = id ? `a[href$="/status/${id}/analytics"]` : 'a[href$="/analytics"]';
+    const list = article.querySelectorAll(sel);
     for (let i = 0; i < list.length; i++) {
       if (!group.contains(list[i])) return true;
     }
@@ -385,9 +410,27 @@
   // 浏览量来自帖子 fiber 上的 fields.engagement_metrics.view_count（不发请求），
   // 取不到时解析操作栏 aria-label（「… 9505989 次观看」）。
 
-  /** 帖子自己的操作栏（排除引用帖内的） */
+  /**
+   * 旧版：帖子自己的操作栏（排除引用帖内的）。
+   * 视频播放器也是 role=group（aria-label「视频」），排在操作栏前面，必须按点赞按钮认
+   */
   function ownGroup(article) {
     const list = article.querySelectorAll('[role="group"]');
+    let first = null;
+    for (let i = 0; i < list.length; i++) {
+      if (list[i].closest(ARTICLE_SEL) !== article) continue;
+      if (list[i].querySelector('[data-testid="like"], [data-testid="unlike"]')) return list[i];
+      first ||= list[i];
+    }
+    return first;
+  }
+
+  /**
+   * 新版 x-web：帖子自己的点赞格。不依赖 role=group：
+   * 登录态 Grok 模式下零互动帖子的操作栏没有 aria-label，也就没有 role=group（用户实测 rows[0] 为 null）
+   */
+  function ownXwebLike(article) {
+    const list = article.querySelectorAll(XWEB_LIKE_SEL);
     for (let i = 0; i < list.length; i++) {
       if (list[i].closest(ARTICLE_SEL) === article) return list[i];
     }
@@ -399,21 +442,20 @@
   function extractXwebInfo(article, group) {
     let count = null;
     let id = "";
+    // 操作栏 aria-label 是 X 给这一栏本身生成的统计，与按钮一一对应（转帖 / 引用不会串号），优先用
+    const m0 = VIEW_ARIA_RE.exec(group.getAttribute("aria-label") || "");
+    if (m0) {
+      const n = Number(m0[1].replace(/[,.]/g, ""));
+      if (Number.isFinite(n)) count = n;
+    }
     let f = getReactFiber(article);
     for (let i = 0; i < 60 && f; i++, f = f.return) {
       const p = f.memoizedProps;
       const em = p && p.fields && p.fields.engagement_metrics;
       if (em && typeof em === "object") {
-        if (typeof em.view_count === "number") count = em.view_count;
+        if (count === null && typeof em.view_count === "number") count = em.view_count;
         id = String(p.fields.id || "");
         break;
-      }
-    }
-    if (count === null) {
-      const m = VIEW_ARIA_RE.exec(group.getAttribute("aria-label") || "");
-      if (m) {
-        const n = Number(m[1].replace(/[,.]/g, ""));
-        if (Number.isFinite(n)) count = n;
       }
     }
     // 详情页主帖：操作栏组件 props.isFocal
@@ -425,19 +467,24 @@
         break;
       }
     }
+    // 帖子链接：优先与 fiber id 对上的；对不上（转帖外壳 id 等）用帖子自己的第一条状态链接
     let permalink = "";
+    let fallback = "";
     const links = article.querySelectorAll('a[href*="/status/"]');
     for (let i = 0; i < links.length; i++) {
       const a = links[i];
       if (a.closest(ARTICLE_SEL) !== article) continue;
       const path = (a.getAttribute("href") || "").split(/[?#]/)[0];
       const m = /^\/[^/]+\/status\/(\d+)$/.exec(path);
-      if (m && (!id || m[1] === id)) {
+      if (!m) continue;
+      fallback ||= path;
+      if (!id || m[1] === id) {
         permalink = path;
-        id ||= m[1];
         break;
       }
     }
+    permalink ||= fallback;
+    if (!id && permalink) id = permalink.slice(permalink.lastIndexOf("/") + 1);
     return { id, permalink, count, isFocal };
   }
 
@@ -575,6 +622,7 @@
       return;
     }
     if (info.count === null) return;
+    if (own) keepAfter(likeBox, own);
     const key = `xweb|${info.id}|${info.count}|${cfg.exact}|${lang}`;
     if (own && rendered.get(article) === key) return;
     let wrapper = own;
@@ -590,13 +638,13 @@
   // ===================== 处理 =====================
   function processArticle(article, lang) {
     if (!article.isConnected) return;
-    const group = ownGroup(article);
+    const likeBox = ownXwebLike(article);
+    const group = likeBox ? likeBox.parentElement : ownGroup(article);
     if (!group) return;
     if (io && !observed.has(article)) {
       observed.add(article);
       io.observe(article);
     }
-    const likeBox = group.querySelector(XWEB_LIKE_SEL);
     if (likeBox) {
       processXweb(article, group, likeBox, lang);
       return;
@@ -605,7 +653,7 @@
     if (!info) return;
 
     const own = findOwnWrapper(group);
-    if (info.isFocal || isFocalByDom(article, group)) {
+    if (info.isFocal || isFocalByDom(article, group, /^\d+$/.test(info.id) ? info.id : "")) {
       if (own) own.remove();
       rendered.delete(article);
       return;
@@ -619,6 +667,7 @@
     }
 
     refreshRefStyle(group);
+    if (own) keepAfter(likeSlot(group), own);
     const key = `${info.id}|${info.count}|${info.state}|${cfg.exact}|${refColor}|${lang}`;
     if (own && rendered.get(article) === key) return;
     let wrapper = own;

@@ -1,5 +1,5 @@
 /**
- * x.com MAIN world — v0.5.38
+ * x.com MAIN world — v0.5.39
  * 同文档 SPA；等待 hydrate；路径按 status id 比较
  * 0.5.36：旧版（登录态）优先用 X 自己的 React Router history.push，pushState+popstate 仅作回退
  * 0.5.34：热路径对齐 0.5.31（地址对上即可软跳）；URL 回退才判失败
@@ -9,7 +9,7 @@
  */
 (() => {
   // 必须与 manifest.json version、x-shell-bridge.js 一致（tools_pack_check.py 会校验）
-  const XF_BUILD = "0.5.38";
+  const XF_BUILD = "0.5.39";
   // 按 build 去重：扩展更新后重注入可装上新版；旧版残留只响应旧 build 的消息
   const installed = (window.__xfasterMainBuilds ||= {});
   if (installed[XF_BUILD]) return;
