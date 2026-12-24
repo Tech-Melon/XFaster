@@ -27,8 +27,6 @@ __pycache__/
 .env
 .env.*
 *.local
-# Chrome 应用商店发布配置（发布商 ID / 商品 ID / 服务账号密钥路径）
-/chrome
 
 # 本机商店草稿 / 教程目录误提交防护
 DOC/
