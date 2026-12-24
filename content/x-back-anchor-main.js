@@ -1,5 +1,5 @@
 /**
- * x.com MAIN world — 首页「回到刚才看到的位置」（v0.5.40）
+ * x.com MAIN world — 首页「回到刚才看到的位置」（v0.5.41）
  *
  * 问题：首页往下翻时 X 把新帖暂存起来，顶部显示「显示 N 帖子」/「已发布」胶囊；点击后
  *   X 先 scrollToTop()，200ms 后把暂存的 addEntries 插到最上面。旧帖没有被清掉
@@ -8,10 +8,12 @@
  *
  * 做法（只读 DOM，不发请求，不碰 X 的数据）：
  * - document 捕获阶段监听 click（不 preventDefault）：点的是帖子以外的地方时，记下视口里正在看的帖子（锚点）
- *   以及它上下已渲染帖子的 id
  * - 700ms 后若仍在 /home 同一个 tab、锚点已不在视口内 → 中列底部显示「↓ 回到刚才看到的位置」胶囊
- * - 点胶囊：按「页面总高度增量」估算位置跳过去，再逐屏查找；看到锚点下方的旧帖就往回找，
- *   来回越过就缩小步长。找到后恢复到点击前的相对位置；找不到软跳到这条帖子
+ * - 0.5.41：每次刷新类点击都换成最新的阅读位置，锚点 15 分钟作废（0.5.40 一直保留最早的锚点，
+ *   久了会跳回很早以前的帖子，按屏扫描要十几秒）
+ * - 点胶囊：旧版 responsive-web 从 React props 读整条时间线的 entryId 序号，按「锚点序号 − 视口序号」
+ *   × 平均帖高直接跳，几步收敛；读不到时以「旧位置 + 页面增高量」为中心来回找。最多 3.5 秒，
+ *   找到后恢复到点击前的相对位置；条目已不在时间线或超时则软跳到这条帖子
  * - 平时只有一个 click 监听；胶囊显示期间才挂 scroll 监听（rAF 节流），自己滚到锚点即自动消失
  * - 锚点只存在内存里，刷新页面即清空
  *
@@ -19,7 +21,7 @@
  */
 (() => {
   // 必须与 manifest.json version 一致（tools_pack_check.py 会校验）
-  const XF_BUILD = "0.5.40";
+  const XF_BUILD = "0.5.41";
   const builds = (window.__xfasterAnchorBuilds ||= {});
   if (builds[XF_BUILD]) return;
   builds[XF_BUILD] = true;
@@ -36,20 +38,25 @@
   const UI_ATTR = "data-xf-anchor";
   const STYLE_ID = "xf-anchor-style";
   const CHECK_DELAY_MS = 700;
-  const MAX_STEPS = 40;
+  // 锚点 15 分钟后作废：「刚才」看的位置，不留很久以前的
+  const ANCHOR_TTL_MS = 15 * 60 * 1000;
+  // 跳回最多找 3.5 秒，超时软跳到帖子详情
+  const JUMP_BUDGET_MS = 3500;
+  const DEFAULT_POST_HEIGHT = 500;
 
   let enabled = true;
   let retired = false;
   /**
    * @type {null | {
-   *   id: string, path: string, tabKey: string, offset: number,
-   *   scrollY: number, scrollH: number, below: Set<string>, newCount: number|null
+   *   id: string, entryId: string, path: string, tabKey: string, offset: number,
+   *   scrollY: number, scrollH: number, newCount: number|null
    * }}
    */
   let anchor = null;
   /** 点击后待确认的锚点 */
   let pending = null;
   let pendingTimer = 0;
+  let expireTimer = 0;
   /** @type {HTMLElement|null} */
   let ui = null;
   let jumping = false;
@@ -93,6 +100,34 @@
     return r.bottom > 60 && r.top < window.innerHeight - 40;
   }
 
+  // ===================== 时间线条目（旧版 responsive-web：React props，只读） =====================
+  // 实测帖子 article 向上约 34 层是 props.entry（entryId 如 tweet-123），约 108 层是 props.entries（整条时间线）
+  function fiberOf(el) {
+    const k = Object.keys(el).find((key) => key.startsWith("__reactFiber$"));
+    return k ? el[k] : null;
+  }
+
+  function entryIdOf(article) {
+    let f = fiberOf(article);
+    for (let d = 0; f && d < 80; d++, f = f.return) {
+      const id = f.memoizedProps?.entry?.entryId;
+      if (typeof id === "string") return id;
+    }
+    return "";
+  }
+
+  /** 整条时间线的 entryId 列表（从上到下）；新版 x-web 等拿不到时返回 null */
+  function timelineEntryIds(article) {
+    let f = fiberOf(article);
+    for (let d = 0; f && d < 200; d++, f = f.return) {
+      const list = f.memoizedProps?.entries;
+      if (Array.isArray(list) && list.length && typeof list[0]?.entryId === "string") {
+        return list.map((e) => e.entryId);
+      }
+    }
+    return null;
+  }
+
   /** 当前选中的首页 tab（为你推荐 / 正在关注 / 自定义），用来区分换 tab 和刷新 */
   function tabKey() {
     const t = document.querySelector('[role="tab"][aria-selected="true"]');
@@ -113,19 +148,14 @@
     if (idx < 0) return null;
     const id = articleId(list[idx]);
     if (!id) return null;
-    const below = new Set();
-    for (let i = idx + 1; i < list.length; i++) {
-      const bid = articleId(list[i]);
-      if (bid && bid !== id) below.add(bid);
-    }
     return {
       id,
+      entryId: entryIdOf(list[idx]),
       path: location.pathname,
       tabKey: tabKey(),
       offset: list[idx].getBoundingClientRect().top,
       scrollY: window.scrollY,
       scrollH: document.documentElement.scrollHeight,
-      below,
       newCount: null,
     };
   }
@@ -159,8 +189,7 @@
     const t = e.target;
     if (!(t instanceof Element)) return;
     if (t.closest(`[${UI_ATTR}]`) || t.closest("article") || t.closest('[role="dialog"]')) return;
-    // 已有未回去的锚点：保留最早的阅读位置
-    if (anchor) return;
+    // 0.5.41：每次都记最新的阅读位置（0.5.40 保留最早的锚点，久了会跳回很早以前的帖子）
     const snap = snapshot();
     if (!snap) return;
     snap.newCount = readNewCount(t);
@@ -172,11 +201,16 @@
   function confirmPending() {
     const snap = pending;
     pending = null;
-    if (!snap || retired || !enabled || anchor) return;
+    if (!snap || retired || !enabled) return;
     if (location.pathname !== snap.path || tabKey() !== snap.tabKey) return;
     const el = findArticle(snap.id);
     if (el && inViewport(el)) return; // 位置没变，不是刷新类点击
+    if (anchor && anchor.id === snap.id) return;
+    // 新锚点替换旧的：胶囊重画（「新增 N 条」可能变了）
+    hideUi();
     anchor = snap;
+    clearTimeout(expireTimer);
+    expireTimer = window.setTimeout(clearAnchor, ANCHOR_TTL_MS);
     // 锚点生效后才开路由轮询（1 秒一次，只比较 pathname）
     lastPath = location.pathname;
     startRouteWatch();
@@ -302,6 +336,7 @@
   }
 
   function clearAnchor() {
+    clearTimeout(expireTimer);
     anchor = null;
     hideUi();
     stopRouteWatch();
@@ -323,13 +358,52 @@
   const nextFrame = () =>
     new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 40))));
 
-  /** 视口里能看到锚点下方的旧帖 → 已经越过，要往回找 */
-  function passedAnchor(a) {
+  /** entryId 在时间线里的序号；对话串里的帖子（home-conversation-N-tweet-M）按所在模块算 */
+  function entryIndex(ids, eid) {
+    if (!eid) return -1;
+    const i = ids.indexOf(eid);
+    if (i >= 0) return i;
+    return ids.findIndex((x) => eid.startsWith(`${x}-`));
+  }
+
+  /** 视口里帖子的中位序号 + 已渲染帖子的平均高度（估算每条多少像素） */
+  function viewportIndex(ids) {
+    const idx = [];
+    let h = 0;
+    let n = 0;
     for (const el of topArticles()) {
+      const r = el.getBoundingClientRect();
+      if (r.height > 0) {
+        h += r.height;
+        n++;
+      }
       if (!inViewport(el)) continue;
-      if (a.below.has(articleId(el))) return true;
+      const i = entryIndex(ids, entryIdOf(el));
+      if (i >= 0) idx.push(i);
     }
-    return false;
+    if (!idx.length) return null;
+    idx.sort((x, y) => x - y);
+    return { index: idx[Math.floor(idx.length / 2)], postHeight: n ? h / n : DEFAULT_POST_HEIGHT };
+  }
+
+  /**
+   * 下一步滚多少：
+   * - 能读到时间线条目：按「锚点序号 − 视口序号」× 平均帖高直接跳，2–4 步收敛
+   * - 读不到（新版 x-web）：以「旧位置 + 页面增高量」为中心，0、+1、−1、+2、−2… 屏来回找
+   */
+  function nextOffset(a, base, attempt) {
+    const ref = topArticles()[0];
+    const ids = ref && a.entryId ? timelineEntryIds(ref) : null;
+    const target = ids ? entryIndex(ids, a.entryId) : -1;
+    if (ids && target < 0) return null; // 条目已被 X 移出时间线：原地找不到，直接软跳
+    const view = target >= 0 ? viewportIndex(ids) : null;
+    if (view) {
+      const px = (target - view.index) * view.postHeight;
+      const min = window.innerHeight * 0.5;
+      return Math.abs(px) < min ? Math.sign(px || 1) * min : px;
+    }
+    const k = Math.ceil(attempt / 2) * (attempt % 2 ? 1 : -1);
+    return base + k * window.innerHeight * 0.8 - window.scrollY;
   }
 
   async function jump() {
@@ -341,25 +415,16 @@
     if (label) label.textContent = texts().busy;
     let found = null;
     try {
-      found = findArticle(a.id);
-      if (!found) {
-        // 新帖插在上面，页面增高的部分≈锚点下移的距离
-        const grow = document.documentElement.scrollHeight - a.scrollH;
-        window.scrollTo(0, Math.max(0, a.scrollY + Math.max(0, grow)));
+      // 新帖插在上面，页面增高的部分≈锚点下移的距离（读不到条目时的搜索中心）
+      const base = Math.max(0, a.scrollY + Math.max(0, document.documentElement.scrollHeight - a.scrollH));
+      const deadline = performance.now() + JUMP_BUDGET_MS;
+      for (let attempt = 0; !retired && performance.now() < deadline; attempt++) {
+        found = findArticle(a.id);
+        if (found) break;
+        const dy = nextOffset(a, base, attempt);
+        if (dy === null) break;
+        window.scrollBy(0, dy);
         await nextFrame();
-        let step = window.innerHeight * 0.8;
-        let lastDir = 0;
-        for (let i = 0; i < MAX_STEPS && !retired; i++) {
-          found = findArticle(a.id);
-          if (found) break;
-          const dir = passedAnchor(a) ? -1 : 1;
-          if (lastDir && dir !== lastDir) step = Math.max(window.innerHeight * 0.3, step / 2);
-          lastDir = dir;
-          const before = window.scrollY;
-          window.scrollBy(0, dir * step);
-          await nextFrame();
-          if (window.scrollY === before && dir > 0) break; // 到底了
-        }
       }
       if (found) {
         // 恢复到点击前它在屏幕上的位置

@@ -15,6 +15,16 @@
 
 /** @type {Record<string, BilingualList>} */
 export const UPDATE_NOTES = {
+  "0.5.41": {
+    zh: [
+      "「回到刚才看到的位置」改为记住最近一次的阅读位置，不再跳回很久以前的帖子；15 分钟后自动作废",
+      "跳回更快：离得再远也基本在 0.3 秒内到位，不再一屏屏往下翻",
+    ],
+    en: [
+      "“Back to where you were” now remembers your latest reading position instead of a much older one, and expires after 15 minutes",
+      "Faster jump back: even far-away posts are reached in about 0.3 s, no more screen-by-screen scrolling",
+    ],
+  },
   "0.5.40": {
     zh: [
       "↩ X 首页点「显示 N 帖子」被拉回顶部后，底部出现「回到刚才看到的位置」，一键跳回原来那条帖子（默认开启，可在弹窗关闭）",

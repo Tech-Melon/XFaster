@@ -6,7 +6,7 @@
 
 - **名称**：Tech Melon XFaster  
 - **类型**：Chrome Manifest V3 浏览器扩展  
-- **当前版本**：以 `manifest.json` 的 `version` 为准（文档同步至 **0.5.40**）  
+- **当前版本**：以 `manifest.json` 的 `version` 为准（文档同步至 **0.5.41**）  
 - **目标**：外站更快打开 X（Twitter）；热壳复用 + 智能打开；可控内存  
 - **非目标**：X 客户端替代、24h 挂死 X、iframe 嵌 X、上传浏览数据  
 
@@ -70,7 +70,7 @@ docs/         使用说明、设计说明、变更记录、文档规范
 2. 提交并推送 `main`，再 `python tools_release.py`（输入 `1`）：打 tag + GitHub Release，说明取自变更记录
 3. `uv run tools_cws_publish.py publish`（输入 `1`）：上传 zip 到 Chrome 应用商店并提交审核，审核通过后自动全量发布
    - 配置：根目录 `.env.cws`（`KEY=VALUE`，被 `.env.*` 忽略）或同名环境变量 `CWS_PUBLISHER_ID` / `CWS_ITEM_ID` / `CWS_KEY_FILE`；服务账号 JSON 密钥放仓库外，**禁止**读出、打印或提交其内容
-   - 上一个版本还在审核（`PENDING_REVIEW` / `STAGED`）时脚本会停下：要用户自己到开发者后台撤回，不要自动撤回
+   - 上一个版本还在审核（`PENDING_REVIEW` / `STAGED`）时脚本会停下：问用户，用户明确同意后才用 `uv run tools_cws_publish.py cancel` 撤回，不要自动撤回
    - `uv run tools_cws_publish.py status` 只读查审核状态
 4. 仍需在开发者后台手动做：商品文案 / 截图 / 宣传图、隐私表单（数据用途、单一用途、权限理由）、新增权限后的审核说明、审核被拒后的申诉
 
