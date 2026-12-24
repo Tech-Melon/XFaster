@@ -6,7 +6,7 @@
 
 - **名称**：Tech Melon XFaster  
 - **类型**：Chrome Manifest V3 浏览器扩展  
-- **当前版本**：以 `manifest.json` 的 `version` 为准（文档同步至 **0.5.39**）  
+- **当前版本**：以 `manifest.json` 的 `version` 为准（文档同步至 **0.5.40**）  
 - **目标**：外站更快打开 X（Twitter）；热壳复用 + 智能打开；可控内存  
 - **非目标**：X 客户端替代、24h 挂死 X、iframe 嵌 X、上传浏览数据  
 
@@ -28,7 +28,7 @@
 ```text
 manifest.json
 background/   service-worker, open-router, warm-manager, nav-capture, spa-nav, owned-tabs
-content/      window-open-hook-main, link-observer, x-shell-*, x-views-main
+content/      window-open-hook-main, link-observer, x-shell-*, x-views-main, x-back-anchor-main
 shared/       constants, settings, url-utils, permissions, debug, i18n, update-notes
 ui/           popup, options, update
 docs/         使用说明、设计说明、变更记录、文档规范

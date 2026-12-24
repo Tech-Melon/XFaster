@@ -1,5 +1,5 @@
 /**
- * x.com MAIN world — X 时间线浏览量（v0.5.39）
+ * x.com MAIN world — X 时间线浏览量（v0.5.40）
  *
  * 来源：yupi-x-helper src/content-main.js 的「保留 Grok」模式（MIT License, Copyright (c) liyupi）
  *   https://github.com/liyupi/yupi-x-helper
@@ -23,7 +23,7 @@
  */
 (() => {
   // 必须与 manifest.json version 一致（tools_pack_check.py 会校验）
-  const XF_BUILD = "0.5.39";
+  const XF_BUILD = "0.5.40";
   // 按 build 去重：扩展升级后补注入能装上新版（0.5.37 用 __xfasterViewsLoaded 会挡住新版）
   const builds = (window.__xfasterViewsBuilds ||= {});
   if (builds[XF_BUILD]) return;

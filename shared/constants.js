@@ -146,6 +146,11 @@ export const DEFAULT_SETTINGS = {
    */
   enableXViews: true,
   xViewsExact: false,
+  /**
+   * X 首页「回到刚才看到的位置」（0.5.40，仅 x.com/home 生效，不发请求，锚点只存内存）
+   * 点「显示 N 帖子」被拉回顶部后，中列底部出现按钮一键跳回
+   */
+  enableXBackAnchor: true,
 };
 
 export const TTL_OPTIONS = [1, 3, 5, 10, 20, 30, 45, 60];

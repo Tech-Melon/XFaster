@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_extName__",
-  "version": "0.5.39",
+  "version": "0.5.40",
   "default_locale": "zh_CN",
   "description": "__MSG_extDesc__",
   "icons": {
@@ -56,7 +56,7 @@
         "*://twitter.com/*",
         "*://*.twitter.com/*"
       ],
-      "js": ["content/x-shell-main.js", "content/x-views-main.js"],
+      "js": ["content/x-shell-main.js", "content/x-views-main.js", "content/x-back-anchor-main.js"],
       "run_at": "document_start",
       "all_frames": false,
       "world": "MAIN"

@@ -1,5 +1,5 @@
 /**
- * x.com ISOLATED bridge — v0.5.39
+ * x.com ISOLATED bridge — v0.5.40
  *
  * 0.5.35：按构建版本隔离，扩展更新后不必刷新 X 标签
  * - 旧 bridge 的扩展上下文失效（chrome.runtime.id 为空）时允许重新安装
@@ -7,7 +7,7 @@
  * - XF_BUILD 必须与 manifest.json version、x-shell-main.js 一致（tools_pack_check.py 会校验）
  */
 (() => {
-  const XF_BUILD = "0.5.39";
+  const XF_BUILD = "0.5.40";
 
   const contextAlive = () => {
     try {
@@ -75,6 +75,7 @@
   });
 
   // 0.5.37：X 浏览量配置下发给 x-views-main.js（MAIN 拿不到 chrome.storage）
+  // 0.5.40：同时下发「回到刚才」开关给 x-back-anchor-main.js
   function postViewsConfig() {
     try {
       chrome.storage.sync.get("settings", (data) => {
@@ -84,6 +85,14 @@
             source: "xfaster",
             type: "XF_VIEWS_CFG",
             cfg: { enabled: s.enableXViews !== false, exact: s.xViewsExact === true },
+          },
+          "*",
+        );
+        window.postMessage(
+          {
+            source: "xfaster",
+            type: "XF_ANCHOR_CFG",
+            cfg: { enabled: s.enableXBackAnchor !== false },
           },
           "*",
         );

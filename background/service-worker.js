@@ -107,7 +107,7 @@ async function injectXScriptsIntoOpenTabs() {
         await chrome.scripting.executeScript({
           target: { tabId: tab.id },
           world: "MAIN",
-          files: ["content/x-shell-main.js", "content/x-views-main.js"],
+          files: ["content/x-shell-main.js", "content/x-views-main.js", "content/x-back-anchor-main.js"],
         });
         await chrome.scripting.executeScript({
           target: { tabId: tab.id },
@@ -287,6 +287,7 @@ async function handleMessage(message, sender) {
           imageSearchOpenMode: settings.imageSearchOpenMode,
           imageSearchEngine: settings.imageSearchEngine,
           enableXViews: settings.enableXViews,
+          enableXBackAnchor: settings.enableXBackAnchor,
           uiLang: settings.uiLang === "en" ? "en" : "zh",
         },
         warm,

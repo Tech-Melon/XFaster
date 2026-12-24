@@ -52,6 +52,8 @@ export function normalizeSettings(raw = {}) {
   // —— X 浏览量 ——
   merged.enableXViews = Boolean(merged.enableXViews);
   merged.xViewsExact = Boolean(merged.xViewsExact);
+  // —— X 首页回到刚才 ——
+  merged.enableXBackAnchor = Boolean(merged.enableXBackAnchor);
   // —— 谷歌识图 ——
   merged.enableImageSearch = Boolean(merged.enableImageSearch);
   const dwell = Number(merged.imageSearchDwellMs);

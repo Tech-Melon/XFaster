@@ -30,6 +30,8 @@ let imageSearchEnabled = false;
 let imageSearchBusy = false;
 let xViewsEnabled = true;
 let xViewsBusy = false;
+let xAnchorEnabled = true;
+let xAnchorBusy = false;
 let langBusy = false;
 
 function tr(key, vars) {
@@ -264,6 +266,7 @@ async function paintStatus() {
     setProfileButtons(settings.warmupProfile || "balanced");
     paintImageSearchToggle(settings);
     paintXViewsToggle(settings.enableXViews !== false);
+    paintXAnchorToggle(settings.enableXBackAnchor !== false);
     if ($("openModeText")) {
       const mode = settings.openMode;
       $("openModeText").textContent =
@@ -542,6 +545,40 @@ $("btnXViews")?.addEventListener("click", async () => {
     showToast(tr("toast.toggleFail"));
   } finally {
     xViewsBusy = false;
+    if (btn) btn.disabled = false;
+  }
+});
+
+/**
+ * @param {boolean} enabled
+ */
+function paintXAnchorToggle(enabled) {
+  xAnchorEnabled = Boolean(enabled);
+  const btn = $("btnXAnchor");
+  if (btn) {
+    btn.setAttribute("aria-checked", xAnchorEnabled ? "true" : "false");
+    btn.classList.toggle("on", xAnchorEnabled);
+  }
+  const desc = $("xAnchorDesc");
+  if (desc) {
+    desc.textContent = tr(xAnchorEnabled ? "anchor.desc.on" : "anchor.desc.off");
+  }
+}
+
+// 回到刚才：同 X 浏览量，写设置后由 x-shell-bridge 下发给已打开的 X 标签
+$("btnXAnchor")?.addEventListener("click", async () => {
+  if (xAnchorBusy) return;
+  xAnchorBusy = true;
+  const btn = $("btnXAnchor");
+  if (btn) btn.disabled = true;
+  try {
+    const next = await saveSettings({ enableXBackAnchor: !xAnchorEnabled });
+    paintXAnchorToggle(next.enableXBackAnchor);
+    showToast(next.enableXBackAnchor ? tr("toast.anchorOn") : tr("toast.anchorOff"));
+  } catch {
+    showToast(tr("toast.toggleFail"));
+  } finally {
+    xAnchorBusy = false;
     if (btn) btn.disabled = false;
   }
 });

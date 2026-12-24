@@ -15,6 +15,16 @@
 
 /** @type {Record<string, BilingualList>} */
 export const UPDATE_NOTES = {
+  "0.5.40": {
+    zh: [
+      "↩ X 首页点「显示 N 帖子」被拉回顶部后，底部出现「回到刚才看到的位置」，一键跳回原来那条帖子（默认开启，可在弹窗关闭）",
+      "只读页面，不发请求；记录只在当前页面里，刷新即清空",
+    ],
+    en: [
+      "↩ After “Show N posts” on X Home jumps you to the top, a “Back to where you were” button appears at the bottom and takes you straight back (on by default, can be turned off in the popup)",
+      "Reads the page only, no requests; nothing is saved beyond the current page and it clears on reload",
+    ],
+  },
   "0.5.39": {
     zh: [
       "修复新版 X 网页里带视频的帖子、零互动的帖子不显示浏览量（用户主页最明显）",
@@ -121,6 +131,7 @@ export const INSTALL_INTRO = {
     "🎚 弹窗一键切换节能 / 均衡 / 快速 / 极速四档，后台最多只保留 1 个 X 标签，到期自动释放",
     "🔐 点「一键授权所有网站」后，外站链接在页面内直接拦截，不会先闪一个空白标签",
     "📊 X 时间线显示每条帖子的浏览量，保留 Grok 按钮，不额外发请求",
+    "↩ X 首页点「显示 N 帖子」后，一键回到刚才看的帖子",
     "🔍 可选：外站图片一键谷歌识图（弹窗开关）",
     "🌐 中英界面随时切换",
   ],
@@ -129,6 +140,7 @@ export const INSTALL_INTRO = {
     "🎚 One-tap Eco / Balanced / Fast / Turbo profiles; at most 1 background X tab, released automatically",
     "🔐 After granting all-site access, external links are intercepted in-page with no blank tab flash",
     "📊 View counts on every post in the X timeline, Grok button kept, no extra requests",
+    "↩ After “Show N posts” on X Home, jump back to the post you were reading in one click",
     "🔍 Optional: one-tap Google reverse image search on other sites (toggle in the popup)",
     "🌐 Switch between Chinese and English anytime",
   ],

@@ -162,6 +162,22 @@ const DICT = {
   },
   "toast.viewsOn": { zh: "X 浏览量已开启", en: "X view counts on" },
   "toast.viewsOff": { zh: "X 浏览量已关闭", en: "X view counts off" },
+  // —— X 首页回到刚才（0.5.40） ——
+  "anchor.title": { zh: "回到刚才看到的位置", en: "Back to where you were" },
+  "anchor.desc.on": {
+    zh: "已开启 · 点「显示 N 帖子」被拉回顶部后，一键跳回原来的帖子",
+    en: "On · After “Show N posts” jumps you to the top, one click takes you back",
+  },
+  "anchor.desc.off": {
+    zh: "已关闭 · 开启后在 X 首页可一键回到刚才看的帖子",
+    en: "Off · Enable to jump back to the post you were reading on X Home",
+  },
+  "anchor.toggleAria": {
+    zh: "开关回到刚才看到的位置",
+    en: "Toggle Back to where you were",
+  },
+  "toast.anchorOn": { zh: "回到刚才看到的位置：已开启", en: "Back to where you were: on" },
+  "toast.anchorOff": { zh: "回到刚才看到的位置：已关闭", en: "Back to where you were: off" },
   "action.updates": { zh: "查看更新说明", en: "What's new" },
   // —— 更新说明页（0.5.37） ——
   "upd.pageTitle": { zh: "Tech Melon XFaster · 更新说明", en: "Tech Melon XFaster · What's new" },
@@ -475,6 +491,14 @@ const DICT = {
   "opt.views.exact": {
     zh: "显示精确数字（15,777,599，而不是 1,577万）",
     en: "Show exact numbers (15,777,599 instead of 15.7M)",
+  },
+  "opt.anchor.intro": {
+    zh: "X 首页点「显示 N 帖子」或「主页」后会被拉回顶部，原来看的帖子沉到下面很远。开启后中列底部出现「↓ 回到刚才看到的位置」，一键跳回。只读页面，不发请求，刷新页面即清空。",
+    en: "On X Home, “Show N posts” or the Home button jumps you to the top and the post you were reading ends up far below. With this on, a “↓ Back to where you were” button appears at the bottom of the timeline. Reads the page only, no requests; cleared on reload.",
+  },
+  "opt.anchor.enable": {
+    zh: "启用（与弹窗同步）",
+    en: "Enable (synced with popup)",
   },
   "opt.sec.exclude": { zh: "排除站点", en: "Excluded sites" },
   "opt.exclude": {
